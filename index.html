@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>P.E. Wordbook v1.1.65</title>
+<title>P.E. Wordbook v1.1.67</title>
 <style>
 :root{--main:#08aec3;--red:#ff5b61;--green:#10a77a;--ink:#222;--muted:#8b8b8b;--bg:#f7f8f9;--line:#eee;--soft:#eefbfc}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg)}
@@ -817,7 +817,7 @@ body:not(.quiz-active35) main#app{
 
 </head>
 <body>
-<header><h1>P.E. Wordbook <span class="appVersion35">v1.1.65</span></h1>
+<header><h1>P.E. Wordbook <span class="appVersion35">v1.1.67</span></h1>
 <nav><button id="navHome" class="active">홈</button><button id="navQuiz">퀴즈</button><button id="navWrong">틀린 단어</button><button id="navChunks">Chunk</button><button id="navRecords">학습 기록</button><button id="navStats">통계</button><button id="navSettings">설정</button></nav></header>
 <main id="app"></main><div id="toast" class="toast hidden"></div>
 <script>
@@ -917,7 +917,19 @@ if("speechSynthesis" in window){
   loadSpeechVoices();
   window.speechSynthesis.addEventListener?.("voiceschanged",loadSpeechVoices);
 }
+function isMuteMode(){
+  return localStorage.getItem("pe10_mute_all")==="1";
+}
+function setMuteMode(enabled){
+  localStorage.setItem("pe10_mute_all",enabled?"1":"0");
+  if(enabled && "speechSynthesis" in window){
+    try{window.speechSynthesis.cancel();}catch(e){}
+  }
+  renderSettings();
+  toast(enabled?"무음 모드를 켰어요. 단어장 소리가 모두 차단됩니다.":"무음 모드를 껐어요. 음성 기능이 복구됩니다.");
+}
 function speakWord(w){
+  if(isMuteMode())return;
   const text=String(w??"").trim();
   if(!text)return;
   if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
@@ -1706,7 +1718,7 @@ function buildBackupData(){
   return {
     backupType:"PE_WORDBOOK_LEARNING_BACKUP",
     formatVersion:1,
-    appVersion:"1.1.59",
+    appVersion:"1.1.67",
     exportedAt:new Date().toISOString(),
     wordbookMeta,
     learning:{
@@ -1718,7 +1730,8 @@ function buildBackupData(){
     },
     settings:{
       timer:localStorage.getItem("pe10_timer"),
-      popupTimer:localStorage.getItem("pe10_popup_timer")
+      popupTimer:localStorage.getItem("pe10_popup_timer"),
+      muteAll:localStorage.getItem("pe10_mute_all")
     }
   };
 }
@@ -1796,6 +1809,7 @@ async function restoreLearningData(file){
     if(data.settings){
       if(data.settings.timer!=null) localStorage.setItem("pe10_timer",String(data.settings.timer));
       if(data.settings.popupTimer!=null) localStorage.setItem("pe10_popup_timer",String(data.settings.popupTimer));
+      if(data.settings.muteAll!=null) localStorage.setItem("pe10_mute_all",String(data.settings.muteAll));
     }
     save();
     renderSettings();
@@ -1813,7 +1827,12 @@ function renderSettings(){
   const timerOptions=[3,5,7,10];
   const popupOptions=[2,3,5,7,10];
 
+  const muteMode=isMuteMode();
   document.getElementById("app").innerHTML=`<div class="card"><h2>설정</h2>
+  <h3>무음 모드</h3>
+  <button class="btn ${muteMode?"selected":"secondary"}" onclick="setMuteMode(${!muteMode})">${muteMode?"🔇 무음 모드 ON":"🔊 무음 모드 OFF"}</button>
+  <p><small>${muteMode?"단어 자동 발음, 상세 발음, 발음 다시 듣기 및 정답·오답 팝업 음성을 차단합니다.":"켜면 단어장 음성이 모두 차단됩니다. 유튜브 등 다른 앱의 음악 재생은 별도로 유지됩니다."}</small></p>
+
   <h3>퀴즈 제한시간</h3><div class="grid">
   ${timerOptions.map(s=>`<button class="btn secondary timerChoice ${qt===s?"selected":""}" onclick="setTimer(${s},this)">${s}초</button>`).join("")}
   </div>
